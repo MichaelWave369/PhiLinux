@@ -58,6 +58,7 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
         }
         #[cfg(not(feature = "wasm-fixture"))]
         ["wasm", "qualify-fixture"] => println!("{}",serde_json::json!({"class":"UNSUPPORTED","outcome":"UNAVAILABLE","verification":"NOT_EXECUTED","reason":"FEATURE_NOT_BUILT"})),
+        ["jobs", "fixture"] => println!("{}",philinux::jobs::demo()),
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
