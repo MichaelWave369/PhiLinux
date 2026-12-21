@@ -81,6 +81,26 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             let (_,data)=s.restore("local-user","local-user",space,label)?;
             io::stdout().lock().write_all(&data)?;
         }
+        ["agent","synthetic-fixture"] => {
+            use philinux::{agent::{AgentRequest,Auth,RunCheck,Session},contract::{Class,digest_bytes}};
+            let token=[9;32];
+            let a=Auth{token:&token,origin:"local:philinux"};
+            let mut session=Session::new(token,a.origin,"desk")?;
+            let d=digest_bytes(b"isolated fixture version 1");
+            let request=AgentRequest{schema:1,id:"fixture-once".into(),workspace:"desk".into(),line:"echo fixture".into(),
+                required:Class::Simulated,output_budget:128,network:false};
+            let p=session.plan(a,&serde_json::to_vec(&request)?,&d,1)?;
+            let r=session.execute(RunCheck{auth:a,approved_digest:Some(&p.sha256),revision:&d,tick:2},&p)?;
+            println!("{}",serde_json::json!({"fixture_only":true,"plan":p,"receipt":r}));
+        }
+        ["verify-receipt"] => {
+            let mut data=Vec::new();
+            io::stdin().take(1_048_577).read_to_end(&mut data)?;
+            if data.len()>1_048_576 {return Err("RECEIPT_LIMIT".into());}
+            let parsed: c::Envelope<serde_json::Value>=serde_json::from_slice(&data)?;
+            if !parsed.verify() {return Err("DIGEST_MISMATCH".into());}
+            println!("{}",serde_json::json!({"integrity":"MATCH","authenticity":"NOT_ESTABLISHED","sha256":parsed.sha256}));
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
