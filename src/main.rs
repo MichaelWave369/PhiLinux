@@ -60,6 +60,27 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
         ["wasm", "qualify-fixture"] => println!("{}",serde_json::json!({"class":"UNSUPPORTED","outcome":"UNAVAILABLE","verification":"NOT_EXECUTED","reason":"FEATURE_NOT_BUILT"})),
         ["jobs", "fixture"] => println!("{}",philinux::jobs::demo()),
         ["kernel", "doctor"] => println!("{}",serde_json::json!({"class":"UNSUPPORTED","status":philinux::kernel::capability(),"verification":"NOT_EXECUTED"})),
+        ["workspace", "create", root, space] => {
+            let s=philinux::workspaces::Store::open(root,|b|philinux::vfs::Vfs::from_bytes(b).is_ok())?;
+            s.create("local-user",space)?;
+            println!("{}",serde_json::json!({"class":"SIMULATED","workspace":space,"status":"CREATED"}));
+        }
+        ["workspace", "list", root] => {
+            let s=philinux::workspaces::Store::open(root,|b|philinux::vfs::Vfs::from_bytes(b).is_ok())?;
+            println!("{}",serde_json::to_string(&s.list("local-user")?)?);
+        }
+        ["snapshot","create",root,space,label] => {
+            let s=philinux::workspaces::Store::open(root,|b|philinux::vfs::Vfs::from_bytes(b).is_ok())?;
+            let mut data=Vec::new();
+            io::stdin().take(16_385).read_to_end(&mut data)?;
+            println!("{}",serde_json::json!({"class":"SIMULATED","sha256":s.snapshot("local-user",space,label,&data)?}));
+        }
+        ["snapshot","restore",root,space,label] => {
+            use std::io::Write;
+            let s=philinux::workspaces::Store::open(root,|b|philinux::vfs::Vfs::from_bytes(b).is_ok())?;
+            let (_,data)=s.restore("local-user","local-user",space,label)?;
+            io::stdout().lock().write_all(&data)?;
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())

@@ -8,3 +8,5 @@ pub mod vfs;
 pub mod wasm;
 #[cfg(feature = "wasm-fixture")]
 pub mod wasm_runtime;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod workspaces;
