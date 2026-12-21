@@ -187,9 +187,9 @@ pub fn doctor() -> serde_json::Value {
         "schema": VERSION, "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "invoked_external_programs": 0, "network": "DENIED",
         "backends": [
-            {"class": "SIMULATED", "compiled": false, "detected": false, "conformance": "NOT_TESTED"},
-            {"class": "NATIVE_ADAPTER", "compiled": false, "detected": false, "conformance": "NOT_TESTED"},
-            {"class": "WASM_EXECUTED", "compiled": false, "detected": false, "conformance": "NOT_TESTED"},
+            {"class": "SIMULATED", "compiled": true, "detected": true, "route": "terminal-json", "conformance": "NOT_RUN_BY_DOCTOR"},
+            {"class": "NATIVE_ADAPTER", "compiled": true, "detected": true, "route": "fixed built-ins", "conformance": "NOT_RUN_BY_DOCTOR"},
+            {"class": "WASM_EXECUTED", "compiled": cfg!(feature = "wasm-fixture"), "detected": cfg!(feature = "wasm-fixture"), "route": "fixed module only", "conformance": "NOT_RUN_BY_DOCTOR"},
             {"class": "LINUX_EXECUTED", "compiled": false, "detected": false, "conformance": "NOT_TESTED"}
         ]
     })

@@ -101,6 +101,19 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             if !parsed.verify() {return Err("DIGEST_MISMATCH".into());}
             println!("{}",serde_json::json!({"integrity":"MATCH","authenticity":"NOT_ESTABLISHED","sha256":parsed.sha256}));
         }
+        ["terminal-json"] => {
+            use std::io::BufRead;
+            let mut sim=philinux::simulator::Simulator::default();
+            let input=io::stdin();
+            let mut reader=input.lock();
+            loop {
+                let mut bytes=Vec::new();
+                let n=(&mut reader).take(16_385).read_until(b'\n',&mut bytes)?;
+                if n==0 {break;}
+                println!("{}",sim.wire(&bytes));
+                if n>16_384 {break;}
+            }
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())

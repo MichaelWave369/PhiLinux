@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
           cargo +1.90.0 fmt --all -- --check
           cargo +1.90.0 clippy --locked --all-targets -- -D warnings
           cargo +1.90.0 test --locked
@@ -59,3 +59,6 @@ jobs:
           npm --prefix apps/terminal ci --ignore-scripts --no-audit --no-fund
           npm --prefix apps/terminal test
           npm --prefix apps/terminal run build
+          cargo +1.90.0 build --locked --target wasm32-unknown-unknown --release --lib
+          node tools/pack-terminal.mjs
+          node tools/browser-core.mjs
