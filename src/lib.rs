@@ -1,5 +1,6 @@
 pub mod contract;
 pub mod jobs;
+pub mod kernel;
 pub mod native;
 pub mod pipeline;
 pub mod shell;
