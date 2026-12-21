@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "caller",
+    "workspace",
+    "line",
+    "required",
+    "network",
+    "package_intent",
+    "authority",
+    "wall_ms",
+    "output_bytes"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "request_id": {
+      "$ref": "#/$defs/id"
+    },
+    "caller": {
+      "$ref": "#/$defs/id"
+    },
+    "workspace": {
+      "$ref": "#/$defs/id"
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "required": {
+      "enum": [
+        "SIMULATED",
+        "NATIVE_ADAPTER",
+        "WASM_EXECUTED",
+        "LINUX_EXECUTED"
+      ]
+    },
+    "network": {
+      "type": "boolean"
+    },
+    "package_intent": {
+      "type": "boolean"
+    },
+    "authority": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/id"
+        }
+      ]
+    },
+    "wall_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30000
+    },
+    "output_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    },
+    "stdin": {
+      "type": "array",
+      "maxItems": 8192,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      }
+    },
+    "env": {
+      "type": "object",
+      "maxProperties": 0
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    }
+  }
+}
