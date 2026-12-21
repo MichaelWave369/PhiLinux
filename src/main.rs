@@ -46,6 +46,11 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             let stages: Vec<_> = r.stages.iter().map(|s|serde_json::json!({"class":s.classification,"stage":s.stage,"job":s.job,"command":s.command,"status":s.status,"stdin_bytes":s.stdin_bytes,"stdout_bytes":s.stdout_bytes,"stderr_bytes":s.stderr_bytes})).collect();
             println!("{}", serde_json::json!({"class":"SIMULATED","outcome":if r.terminal.status==0 {"COMPLETED"} else {"FAILED"},"verification":"OBSERVED","status":r.terminal.status,"stdout":String::from_utf8_lossy(&r.terminal.stdout),"stderr":String::from_utf8_lossy(&r.terminal.stderr),"stages":stages}));
         }
+        ["native", op] => {
+            let mut bytes=Vec::new();
+            io::stdin().take(65537).read_to_end(&mut bytes)?;
+            println!("{}",serde_json::to_string(&philinux::native::run(op,&bytes,false))?);
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())

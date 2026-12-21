@@ -1,0 +1,5 @@
+# R04 · Native portable execution
+
+`philinux native wc-bytes-stdin` and `philinux native sha256-stdin` accept only bounded stdin data and perform actual computation in the Rust process. These operations have no host path, inherited environment, subprocess, package or networking inputs. They have no child-process cleanup requirement. Windows and Linux run these same known-answer tests. Their receipts report actual platform, exact package version, output and observations; a normal request is not declared independently verified just because the test fixture passed.
+
+Git is not an exposed adapter. The verification workflow checks a clean Git status only in a fresh synthetic repository with empty template and alternate local config, no hooks, inherited Git config or network. This fixture validates an external tool execution under CI's own isolation only. It does not qualify invoking Git against an arbitrary workspace or on WaveLab. External process adapter, reparse-point race-safe custody, Job Object containment, Python and GCC remain unavailable; absent enforceable isolation we do not dispatch them. Windows native tests are not a Windows Sandbox claim.
