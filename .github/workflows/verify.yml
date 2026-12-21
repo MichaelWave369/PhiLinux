@@ -38,6 +38,8 @@ jobs:
           bash tests/r01-restart.sh "$(if [[ $RUNNER_OS == Windows ]]; then echo target/debug/philinux.exe; else echo target/debug/philinux; fi)"
           cargo +1.90.0 run --locked -- shell 'echo safe && printf "%s" ready'
           cargo +1.90.0 run --locked -- sim 'printf "%s\n" bound | wc -c'
+          cargo +1.90.0 run --locked -- native wc-bytes-stdin < fixtures/request-v1.json
+          bash tests/r04-git-fixture.sh
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
         with:
           node-version: '22.22.1'
