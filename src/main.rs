@@ -35,6 +35,11 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             eprintln!("{}", serde_json::json!({"class":"SIMULATED","outcome":"COMPLETED","verification":"OBSERVED","stdout_bytes":out}));
             io::stdout().lock().write_all(&fs.to_bytes()?)?;
         }
+        ["shell", line] => {
+            let mut sh = philinux::shell::Shell::default();
+            let r = sh.execute(line)?;
+            println!("{}", serde_json::json!({"class":"SIMULATED","outcome":if r.status==0 {"COMPLETED"} else {"FAILED"},"verification":"OBSERVED","status":r.status,"stdout":String::from_utf8_lossy(&r.stdout),"stderr":String::from_utf8_lossy(&r.stderr)}));
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
