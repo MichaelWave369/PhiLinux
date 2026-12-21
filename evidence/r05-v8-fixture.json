@@ -1,0 +1,14 @@
+{
+  "schema": "philinux.r05.discovery.v1",
+  "classification": "v8_core_wasm_fixed_fixture_only",
+  "node": "24.24.0",
+  "v8": "13.6.233.17-node.66",
+  "fixture_sha256": "32e9891ae7d3cedff10d21cea1ae3a989d4fb5424b89b9c2f93328535cf30af7",
+  "verified_import_count": 0,
+  "result": 42,
+  "admission_authority": false,
+  "wasm_host": "node",
+  "wasmtime_tested": false,
+  "wasi_tested": false,
+  "browser_tested": false
+}

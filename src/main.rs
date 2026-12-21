@@ -51,6 +51,13 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             io::stdin().take(65537).read_to_end(&mut bytes)?;
             println!("{}",serde_json::to_string(&philinux::native::run(op,&bytes,false))?);
         }
+        #[cfg(feature = "wasm-fixture")]
+        ["wasm", "qualify-fixture"] => {
+            let r=philinux::wasm_runtime::qualify_builtin()?;
+            println!("{}",serde_json::json!({"class":"WASM_EXECUTED","outcome":"COMPLETED","verification":"CONFORMANCE_PASSED","evidence":r}));
+        }
+        #[cfg(not(feature = "wasm-fixture"))]
+        ["wasm", "qualify-fixture"] => println!("{}",serde_json::json!({"class":"UNSUPPORTED","outcome":"UNAVAILABLE","verification":"NOT_EXECUTED","reason":"FEATURE_NOT_BUILT"})),
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
