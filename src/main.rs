@@ -21,7 +21,21 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", serde_json::to_string(&c::refusal(&plan)?)?);
             }
         }
-        _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin)".into()),
+        ["vfs", "initial"] => {
+            use std::io::Write;
+            io::stdout().lock().write_all(&philinux::vfs::Vfs::new().to_bytes()?)?;
+        }
+        ["vfs", "run", args @ ..] if !args.is_empty() => {
+            use std::io::Write;
+            let mut bytes = Vec::new();
+            io::stdin().take(5 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+            let mut fs = philinux::vfs::Vfs::from_bytes(&bytes)?;
+            let argv: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
+            let out = fs.run(&argv, &[]).ok_or("UNSUPPORTED_VFS_COMMAND")??;
+            eprintln!("{}", serde_json::json!({"class":"SIMULATED","outcome":"COMPLETED","verification":"OBSERVED","stdout_bytes":out}));
+            io::stdout().lock().write_all(&fs.to_bytes()?)?;
+        }
+        _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
 }
