@@ -1,0 +1,1 @@
+{"schema":1,"request_id":"r00-smoke","caller":"local-user","workspace":"demo","line":"pwd","required":"SIMULATED","network":false,"package_intent":false,"authority":null,"wall_ms":1000,"output_bytes":4096}
