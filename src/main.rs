@@ -40,6 +40,12 @@ fn invoke() -> Result<(), Box<dyn std::error::Error>> {
             let r = sh.execute(line)?;
             println!("{}", serde_json::json!({"class":"SIMULATED","outcome":if r.status==0 {"COMPLETED"} else {"FAILED"},"verification":"OBSERVED","status":r.status,"stdout":String::from_utf8_lossy(&r.stdout),"stderr":String::from_utf8_lossy(&r.stderr)}));
         }
+        ["sim", line] => {
+            use philinux::{pipeline, shell, vfs};
+            let r = pipeline::execute(line, &mut shell::Shell::default(), &mut vfs::Vfs::new(), pipeline::PipelineLimits::default(), || false)?;
+            let stages: Vec<_> = r.stages.iter().map(|s|serde_json::json!({"class":s.classification,"stage":s.stage,"job":s.job,"command":s.command,"status":s.status,"stdin_bytes":s.stdin_bytes,"stdout_bytes":s.stdout_bytes,"stderr_bytes":s.stderr_bytes})).collect();
+            println!("{}", serde_json::json!({"class":"SIMULATED","outcome":if r.terminal.status==0 {"COMPLETED"} else {"FAILED"},"verification":"OBSERVED","status":r.terminal.status,"stdout":String::from_utf8_lossy(&r.terminal.stdout),"stderr":String::from_utf8_lossy(&r.terminal.stderr),"stages":stages}));
+        }
         _ => return Err("usage: philinux doctor [--json] | plan | exec (JSON on stdin) | vfs initial | vfs run ARGV (snapshot on stdin)".into()),
     }
     Ok(())
