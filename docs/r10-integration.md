@@ -1,0 +1,5 @@
+# R10 · KernelBridge offline candidate
+
+The same Rust simulator backs the terminal's dedicated Web Worker and the local JSON-line session. A plan is always required, only an exact admitted run consumes it, and unknown forms remain unavailable. Browser session workspaces have distinct in-memory state within one trusted local operator session (not authenticated user isolation) and a bounded number of entries; reloading the browser initializes a fresh session. Native snapshot storage is an explicit separate facility: no promise of a durable browser restore. The browser cannot submit a native, Wasmtime/WASI, QEMU, or remote job. Browser WebAssembly is the implementation runtime; the modeled shell result is still SIMULATED.
+
+Ecosystem integration fixtures are local contract examples only. PhiMadaPrime worker requests and Vessie tool previews are advisory, in separate caller scopes. Neither can self-authorize. PhiOS/PhiBot/PhiLemma/PhiStream contracts contain no runtime endpoints and grant no cross-repository or remote authority. Actual connected service sessions are not part of this candidate.

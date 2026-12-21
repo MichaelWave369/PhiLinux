@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "authority": "none",
+  "connected": 0,
+  "peers": [
+    {
+      "name": "PhiMadaPrime",
+      "revision": "c1fac41bdc6a3813e4da1bd86f7a0b3b1b92aef8",
+      "publicSourceEntries": [
+        "README.md",
+        "docs",
+        "src-tauri",
+        "src"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    },
+    {
+      "name": "SuperPhiVessel",
+      "revision": "74368e67fe59faecf42d1b9b6d752e9623981e10",
+      "publicSourceEntries": [
+        "README.md",
+        "apps",
+        "docs"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    },
+    {
+      "name": "PhiOS",
+      "revision": "883a97a1797ab05ccfda866a2872a9a548a5eca6",
+      "publicSourceEntries": [
+        "README.md",
+        "docs"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    },
+    {
+      "name": "phibot",
+      "revision": "cd5c5f5c406e5788b8ad9fa34ab20aeaab4353bd",
+      "publicSourceEntries": [
+        "README.md",
+        "docs",
+        "src"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    },
+    {
+      "name": "PhiLemma",
+      "revision": "548a55cd24540b4b7741bd5e245c0e9b9923367d",
+      "publicSourceEntries": [
+        "README.md",
+        "docs"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    },
+    {
+      "name": "PhiStream",
+      "revision": "3dbffe98092bb17843c6ed3d4ff6b129c71a7436",
+      "publicSourceEntries": [
+        "README.md",
+        "docs"
+      ],
+      "status": "PUBLIC_TREE_INSPECTED_NO_LIVE_CONNECTION"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "mode": "FIXTURE_ONLY",
+  "external_dispatch": false,
+  "authority": "none",
+  "interfaces": [
+    {
+      "peer": "PhiMadaPrime",
+      "role": "review local simulated workspace",
+      "preview": true,
+      "runtime": "SIMULATED",
+      "approved_integration": false
+    },
+    {
+      "peer": "SuperPhiVessel",
+      "role": "governed preview and classified receipt",
+      "preview": true,
+      "runtime": "SIMULATED",
+      "approved_integration": false
+    },
+    {
+      "peer": "PhiOS",
+      "role": "future contract",
+      "preview": false,
+      "approved_integration": false
+    },
+    {
+      "peer": "PhiBot",
+      "role": "future contract",
+      "preview": false,
+      "approved_integration": false
+    },
+    {
+      "peer": "PhiLemma",
+      "role": "future contract",
+      "preview": false,
+      "approved_integration": false
+    },
+    {
+      "peer": "PhiStream",
+      "role": "future contract",
+      "preview": false,
+      "approved_integration": false
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 //! R03 local virtual pipeline. Threaded transport has bounded channels; no child processes.
 use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+#[cfg(not(target_arch = "wasm32"))]
 use std::thread;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use crate::shell::{self, Atom, Command, RedirectKind, Shell, ShellError, ShellResult, Word};
@@ -51,7 +54,7 @@ pub struct StageReceipt {
     pub stdout_bytes: usize,
     pub stderr_bytes: usize,
     pub pipe_bytes: usize,
-    pub backpressure_waits: usize,
+    pub backpressure_waits: Option<usize>,
     pub transport: &'static str,
     pub classification: &'static str,
 }
@@ -237,6 +240,7 @@ fn plan(command: &Command, state: &Shell, fs: &Vfs, limit: usize) -> Result<Plan
     Ok(p)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn receive(
     rx: Receiver<Vec<u8>>,
     limit: usize,
@@ -254,6 +258,7 @@ fn receive(
     }
     Ok(data)
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn send(
     tx: SyncSender<Vec<u8>>,
     bytes: &[u8],
@@ -537,22 +542,15 @@ fn utility(
     Ok(success(out))
 }
 
-type Pipe = (Option<Receiver<Vec<u8>>>, Option<SyncSender<Vec<u8>>>);
-
-fn stage(
+fn transform_stage(
     plan: Plan,
-    (rx, tx): Pipe,
+    upstream: Vec<u8>,
     index: (usize, usize),
     limits: PipelineLimits,
     history: &[String],
     available: &[&str],
     cancel: &(impl Fn() -> bool + Sync),
 ) -> Result<Stage, ShellError> {
-    let upstream = if let Some(receiver) = rx {
-        receive(receiver, limits.bytes, cancel)?
-    } else {
-        Vec::new()
-    };
     let input = plan.fixed_input.unwrap_or(upstream);
     cancelled(cancel)?;
     let mut output = if shell::BUILTINS.contains(&plan.name.as_str()) {
@@ -588,13 +586,6 @@ fn stage(
             append: false,
         });
     }
-    let (pipe_bytes, backpressure_waits) = if let Some(sender) = tx {
-        let stats = send(sender, &output.stdout, limits, cancel)?;
-        output.stdout.clear();
-        stats
-    } else {
-        (0, 0)
-    };
     cancelled(cancel)?;
     Ok(Stage {
         receipt: StageReceipt {
@@ -605,13 +596,134 @@ fn stage(
             stdin_bytes: input.len(),
             stdout_bytes,
             stderr_bytes,
-            pipe_bytes,
-            backpressure_waits,
-            transport: "BOUNDED_MEMORY_CHANNEL",
+            pipe_bytes: 0,
+            backpressure_waits: None,
+            transport: "BOUNDED_SERIAL_BUFFER",
             classification: VIRTUAL_METHOD,
         },
         output,
         writes,
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+type Pipe = (Option<Receiver<Vec<u8>>>, Option<SyncSender<Vec<u8>>>);
+
+#[cfg(not(target_arch = "wasm32"))]
+fn native_stage(
+    plan: Plan,
+    endpoints: Pipe,
+    index: (usize, usize),
+    limits: PipelineLimits,
+    history: &[String],
+    available: &[&str],
+    cancel: &(impl Fn() -> bool + Sync),
+) -> Result<Stage, ShellError> {
+    let (rx, tx) = endpoints;
+    let upstream = if let Some(receiver) = rx {
+        receive(receiver, limits.bytes, cancel)?
+    } else {
+        Vec::new()
+    };
+    let mut stage = transform_stage(plan, upstream, index, limits, history, available, cancel)?;
+    stage.receipt.transport = "BOUNDED_MEMORY_CHANNEL";
+    if let Some(sender) = tx {
+        let (bytes, waits) = send(sender, &stage.output.stdout, limits, cancel)?;
+        stage.receipt.pipe_bytes = bytes;
+        stage.receipt.backpressure_waits = Some(waits);
+        stage.output.stdout.clear();
+    }
+    cancelled(cancel)?;
+    Ok(stage)
+}
+
+fn serial_job(
+    jobs: Vec<Plan>,
+    job_index: usize,
+    limits: PipelineLimits,
+    history: &[String],
+    available: &[&str],
+    cancel: &(impl Fn() -> bool + Sync),
+) -> Result<Vec<Stage>, ShellError> {
+    let mut upstream = Vec::new();
+    let count = jobs.len();
+    let mut done = Vec::with_capacity(count);
+    for (stage_index, job) in jobs.into_iter().enumerate() {
+        let mut stage = transform_stage(
+            job,
+            upstream,
+            (job_index, stage_index),
+            limits,
+            history,
+            available,
+            cancel,
+        )?;
+        upstream = if stage_index + 1 < count {
+            let buffer = std::mem::take(&mut stage.output.stdout);
+            stage.receipt.pipe_bytes = buffer.len();
+            buffer
+        } else {
+            Vec::new()
+        };
+        done.push(stage);
+    }
+    Ok(done)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn native_job(
+    jobs: Vec<Plan>,
+    job_index: usize,
+    limits: PipelineLimits,
+    history: &[String],
+    available: &[&str],
+    cancel: &(impl Fn() -> bool + Sync),
+) -> Result<Vec<Stage>, ShellError> {
+    thread::scope(|scope| {
+        let mut previous = None;
+        let mut handles = Vec::new();
+        let count = jobs.len();
+        for (stage_index, job) in jobs.into_iter().enumerate() {
+            let rx = previous.take();
+            let tx = if stage_index + 1 < count {
+                let (tx, rx) = mpsc::sync_channel(limits.channel_frames);
+                previous = Some(rx);
+                Some(tx)
+            } else {
+                None
+            };
+            handles.push(scope.spawn(move || {
+                native_stage(
+                    job,
+                    (rx, tx),
+                    (job_index, stage_index),
+                    limits,
+                    history,
+                    available,
+                    cancel,
+                )
+            }));
+        }
+        let mut done = Vec::new();
+        // Explicitly join all workers, including after failures. No unchecked panics
+        // or detached workers can leak from a failed transactional job.
+        let mut first_failure = None;
+        for worker in handles {
+            match worker.join() {
+                Ok(Ok(stage)) => done.push(stage),
+                Ok(Err(e)) => {
+                    first_failure.get_or_insert(e);
+                }
+                Err(_) => {
+                    first_failure.get_or_insert(shell::error("PIPE_WORKER_PANIC", 0));
+                }
+            }
+        }
+        if let Some(problem) = first_failure {
+            Err(problem)
+        } else {
+            Ok(done)
+        }
     })
 }
 
@@ -635,13 +747,79 @@ fn preflight(program: &shell::Program, available: &[&str]) -> Result<(), ShellEr
     Ok(())
 }
 
-/// Run selected jobs transactionally against cloned local state. No host VFS reference.
+/// Static grammar and name admission only: never expands input or executes a utility.
+pub fn supports(source: &str) -> Result<(), ShellError> {
+    preflight(&shell::parse(source)?, &all_names())
+}
+
+/// Parse one explicitly allowed VFS command into literal arguments.
+/// The caller must still apply its own policy to that command and argv.
+pub fn direct_argv(source: &str, allowed: &[&str]) -> Result<Vec<String>, ShellError> {
+    let ast = shell::parse(source)?;
+    let [job] = ast.jobs.as_slice() else {
+        return Err(shell::error("DIRECT_REQUIRES_ONE_JOB", 0));
+    };
+    let [command] = job.stages.as_slice() else {
+        return Err(shell::error("DIRECT_REQUIRES_ONE_STAGE", 0));
+    };
+    let name = command
+        .name
+        .as_deref()
+        .ok_or(shell::error("DIRECT_REQUIRES_COMMAND", 0))?;
+    if !allowed.contains(&name) || !command.assignments.is_empty() || !command.redirects.is_empty()
+    {
+        return Err(shell::error("DIRECT_ARGUMENTS_OR_COMMAND_REFUSED", 0));
+    }
+    let mut argv = vec![name.to_owned()];
+    for Word(atoms) in &command.args {
+        let mut value = String::new();
+        for atom in atoms {
+            let Atom::Literal(text, _) = atom else {
+                return Err(shell::error("DIRECT_REQUIRES_LITERAL_ARGV", 0));
+            };
+            value.push_str(text);
+        }
+        argv.push(value);
+    }
+    Ok(argv)
+}
+
+/// Use bounded synchronous channels natively and a serial bounded buffer on wasm32.
 pub fn execute(
     source: &str,
     state: &mut Shell,
     fs: &mut Vfs,
     limits: PipelineLimits,
     cancel: impl Fn() -> bool + Sync,
+) -> Result<PipelineResult, ShellError> {
+    execute_transport(
+        source,
+        state,
+        fs,
+        limits,
+        cancel,
+        cfg!(target_arch = "wasm32"),
+    )
+}
+
+/// Explicitly exercise browser-equivalent single-thread transport on native test hosts.
+pub fn execute_buffered(
+    source: &str,
+    state: &mut Shell,
+    fs: &mut Vfs,
+    limits: PipelineLimits,
+    cancel: impl Fn() -> bool + Sync,
+) -> Result<PipelineResult, ShellError> {
+    execute_transport(source, state, fs, limits, cancel, true)
+}
+
+fn execute_transport(
+    source: &str,
+    state: &mut Shell,
+    fs: &mut Vfs,
+    limits: PipelineLimits,
+    cancel: impl Fn() -> bool + Sync,
+    buffered: bool,
 ) -> Result<PipelineResult, ShellError> {
     let limits = limits.validate()?;
     let ast = shell::parse(source)?;
@@ -672,43 +850,18 @@ pub fn execute(
             .iter()
             .map(|cmd| plan(cmd, &trial, &vfs, limits.bytes))
             .collect::<Result<_, _>>()?;
-        let outcomes = thread::scope(|scope| {
-            let mut previous = None;
-            let mut handles = Vec::new();
-            let count = jobs.len();
-            let history = &trial.history;
-            let names = &available;
-            let cancel = &cancel;
-            for (stage_index, job) in jobs.into_iter().enumerate() {
-                let rx = previous.take();
-                let tx = if stage_index + 1 < count {
-                    let (tx, rx) = mpsc::sync_channel(limits.channel_frames);
-                    previous = Some(rx);
-                    Some(tx)
-                } else {
-                    None
-                };
-                handles.push(scope.spawn(move || {
-                    stage(
-                        job,
-                        (rx, tx),
-                        (job_index, stage_index),
-                        limits,
-                        history,
-                        names,
-                        cancel,
-                    )
-                }));
+        let outcomes = if buffered {
+            serial_job(jobs, job_index, limits, &trial.history, &available, &cancel)?
+        } else {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                native_job(jobs, job_index, limits, &trial.history, &available, &cancel)?
             }
-            let mut done = Vec::new();
-            for h in handles {
-                done.push(
-                    h.join()
-                        .map_err(|_| shell::error("PIPE_WORKER_PANIC", 0))??,
-                );
+            #[cfg(target_arch = "wasm32")]
+            {
+                return Err(shell::error("NATIVE_PIPE_TRANSPORT_UNAVAILABLE", 0));
             }
-            Ok::<_, ShellError>(done)
-        })?;
+        };
         let mut status = 0;
         for Stage {
             receipt,

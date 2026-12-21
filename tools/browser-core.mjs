@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const wasm=await readFile(new URL('../apps/terminal/dist/runtime/philinux_sim.wasm',import.meta.url));
+const mod=await WebAssembly.compile(wasm);
+assert.deepEqual(WebAssembly.Module.imports(mod),[]);
+const instance=await WebAssembly.instantiate(mod,{});
+const x=instance.exports;
+const request=(op,other={})=>{
+ const b=new TextEncoder().encode(JSON.stringify({op,workspace:'gates',profile:'default',...other}));
+ assert.ok(b.length<=x.kb_input_capacity());
+ new Uint8Array(x.memory.buffer,x.kb_input_ptr(),b.length).set(b);
+ const n=x.kb_run(b.length);
+ return JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer,x.kb_output_ptr(),n)));
+};
+const line='echo hello | wc -c';
+const plan=request('plan',{line});
+assert.equal(plan.status,'PLANNED');
+assert.equal(request('run',{line:'echo not approved',plan}).status,'DENIED');
+const r=request('run',{line,plan});
+assert.equal(r.class,'SIMULATED');
+assert.equal(r.stdout.trim(),'6');
+assert.equal(r.stages.length,2);
+assert.ok(r.stages.every(s=>s.class==='SIMULATED'&&s.transport==='BOUNDED_SERIAL_BUFFER'));
+assert.equal(request('run',{line,plan}).status,'DENIED');
+assert.equal(request('plan',{line:'python3'}).class,'UNSUPPORTED');
+console.log('Pinned Rust WASM bytes instantiated in Node; exact preview, pipeline, replay refusal and zero imports verified.');
